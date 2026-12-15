@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String          @id @default(cuid())
+  name         String
+  email        String          @unique
+  passwordHash String
+  jlptLevel    String          @default("N5")
+  createdAt    DateTime        @default(now())
+  favorites    Favorite[]
+  progress     LearningProgress[]
+  quizResults  QuizResult[]
+  studyHistory StudyHistory[]
+}
+
+model Vocabulary {
+  id                 String          @id
+  kanji              String
+  kana               String
+  romaji             String
+  meaning            String
+  wordType           String
+  level              String
+  topic              String
+  exampleJapanese    String
+  exampleReading     String
+  exampleVietnamese  String
+  createdAt          DateTime        @default(now())
+  favorites          Favorite[]
+  progress           LearningProgress[]
+
+  @@index([level, topic])
+  @@index([meaning])
+}
+
+model Grammar {
+  id               String   @id
+  title            String
+  meaning          String
+  formula          String
+  explanation      String
+  note             String
+  exampleJapanese  String
+  exampleReading   String
+  romaji           String
+  exampleVietnamese String
+  level            String
+
+  @@index([level])
+}
+
+model Kanji {
+  id         String @id
+  character  String @unique
+  meaning    String
+  onyomi     String
+  kunyomi    String
+  strokes    Int
+  radical    String
+  level      String
+  examples   String
+
+  @@index([level])
+}
+
+model Favorite {
+  id           String     @id @default(cuid())
+  userId       String
+  vocabularyId String
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary   Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vocabularyId])
+}
+
+model LearningProgress {
+  id             String     @id @default(cuid())
+  userId         String
+  vocabularyId   String
+  status         String     @default("new")
+  correctCount   Int        @default(0)
+  incorrectCount Int        @default(0)
+  lastReviewedAt DateTime?
+  nextReviewAt   DateTime?
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabulary     Vocabulary @relation(fields: [vocabularyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vocabularyId])
+  @@index([userId, status])
+  @@index([userId, nextReviewAt])
+}
+
+model QuizResult {
+  id              String   @id @default(cuid())
+  userId          String
+  score           Int
+  correctAnswers  Int
+  totalQuestions  Int
+  createdAt       DateTime @default(now())
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model StudyHistory {
+  id            String   @id @default(cuid())
+  userId        String
+  studyDate     String
+  studyDuration Int      @default(0)
+  learnedWords  Int      @default(0)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, studyDate])
+}

@@ -1,0 +1,175 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { BookOpen, Check, Heart, Plus, Search, Volume2 } from "lucide-react";
+
+type Entry = Record<string, string | number | boolean | null>;
+type CatalogType = "vocabulary" | "grammar" | "kanji";
+
+const titles: Record<CatalogType, { label: string; subtitle: string; eyebrow: string }> = {
+  vocabulary: { label: "Từ vựng", subtitle: "Từ vựng được sắp xếp theo từng chủ đề để bạn dễ tra cứu.", eyebrow: "ことば · KHO TỪ VỰNG" },
+  grammar: { label: "Ngữ pháp", subtitle: "Hiểu cách dùng qua công thức ngắn gọn và ví dụ thực tế.", eyebrow: "ぶんぽう · GÓC NGỮ PHÁP" },
+  kanji: { label: "Kanji", subtitle: "Khám phá nét chữ, âm đọc và những từ ghép quen thuộc.", eyebrow: "漢字 · KANJI MỖI NGÀY" },
+};
+
+function speak(text: string) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "ja-JP";
+  window.speechSynthesis.speak(utterance);
+}
+
+export default function CatalogPage({ type }: { type: CatalogType }) {
+  const title = titles[type];
+  const [items, setItems] = useState<Entry[]>([]);
+  const [topics, setTopics] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [level, setLevel] = useState("Tất cả");
+  const [topic, setTopic] = useState("Tất cả");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const vocabularyGroups = new Map<string, Entry[]>();
+  if (type === "vocabulary") {
+    for (const item of items) {
+      const group = String(item.topic || "Khác");
+      const groupItems = vocabularyGroups.get(group) ?? [];
+      groupItems.push(item);
+      vocabularyGroups.set(group, groupItems);
+    }
+  }
+
+  useEffect(() => {
+    const initialSearch = new URLSearchParams(window.location.search).get("search");
+    if (initialSearch) setQuery(initialSearch);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = new URLSearchParams({ type, q: query });
+        if (level !== "Tất cả") params.set("level", level);
+        if (topic !== "Tất cả") params.set("topic", topic);
+        const response = await fetch(`/api/learning?${params}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Không tải được dữ liệu học tập.");
+        const data = await response.json();
+        setItems(data.items);
+        if (type === "vocabulary") setTopics(data.topics);
+      } catch (loadError) {
+        if (loadError instanceof Error && loadError.name !== "AbortError") setError(loadError.message);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 140);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [type, query, level, topic]);
+
+  async function saveProgress(item: Entry, action: "favorite" | "learned" | "review") {
+    setNotice("");
+    try {
+      const response = await fetch(`/api/progress/${encodeURIComponent(String(item.id))}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (response.status === 401) {
+        setNotice("Đăng nhập để lưu hoạt động học tập của bạn.");
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) {
+        setNotice(data.error ?? "Chưa lưu được thay đổi. Vui lòng thử lại.");
+        return;
+      }
+      if (action === "favorite") {
+        const { favorite } = data;
+        setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, isFavorite: favorite } : entry));
+        setNotice(favorite ? "Đã thêm vào danh sách yêu thích." : "Đã bỏ khỏi danh sách yêu thích.");
+      } else {
+        setNotice(action === "learned" ? "Đã ghi nhận từ này là đã thuộc." : "Đã đưa từ vào danh sách ôn tập.");
+      }
+    } catch {
+      setNotice("Không thể kết nối để lưu thay đổi. Kiểm tra mạng rồi thử lại.");
+    }
+  }
+
+  return (
+    <div className="catalog-page">
+      <div className="catalog-intro">
+        <div><span className="eyebrow">{title.eyebrow}</span><h1>{title.label}<span className="heading-period">.</span></h1><p>{title.subtitle}</p></div>
+        {type === "vocabulary" && <Link className="button button-dark catalog-add-link" href="/new-vocabulary"><Plus size={15} /> Thêm từ mới</Link>}
+        <div className="catalog-emblem">{type === "kanji" ? "学" : type === "grammar" ? "文" : "語"}<span>MANABU</span></div>
+      </div>
+
+      <section className="catalog-toolbar" aria-label="Tìm và lọc nội dung">
+        <div className="catalog-search"><Search size={17} /><input aria-label={`Tìm ${title.label.toLowerCase()}`} onChange={(event) => setQuery(event.target.value)} placeholder={type === "vocabulary" ? "Tìm bằng tiếng Nhật, romaji hoặc tiếng Việt..." : `Tìm trong ${title.label.toLowerCase()}...`} value={query} /></div>
+        <label className="filter-control"><span>Cấp độ</span><select aria-label="Lọc cấp độ JLPT" onChange={(event) => setLevel(event.target.value)} value={level}>{["Tất cả", "N5", "N4", "N3", "N2", "N1"].map((item) => <option key={item}>{item}</option>)}</select></label>
+        {type === "vocabulary" && <label className="filter-control"><span>Chủ đề</span><select aria-label="Lọc chủ đề" onChange={(event) => setTopic(event.target.value)} value={topic}>{["Tất cả", ...topics].map((item) => <option key={item}>{item}</option>)}</select></label>}
+        <span className="result-count">{loading ? "Đang tìm…" : `${items.length} kết quả`}</span>
+      </section>
+
+      {notice && <div className="notice-banner" role="status">{notice}{notice.startsWith("Đăng nhập") && <Link href="/login">Đăng nhập ngay →</Link>}</div>}
+      {error && <div className="error-banner" role="alert">{error}<button onClick={() => setQuery((value) => `${value} `)}>Thử lại</button></div>}
+
+      {loading ? (
+        <div className="catalog-empty"><span className="loading-dot" /> Đang tìm nội dung cho bạn…</div>
+      ) : items.length === 0 ? (
+        <div className="catalog-empty">
+          <span className="empty-flower">✿</span>
+          <h3>{query || level !== "Tất cả" || topic !== "Tất cả" ? "Chưa tìm thấy nội dung phù hợp" : type === "vocabulary" ? "Kho từ vựng đang trống" : `Chưa có nội dung ${title.label.toLowerCase()}`}</h3>
+          <p>{query || level !== "Tất cả" || topic !== "Tất cả" ? "Thử từ khóa khác hoặc chọn cấp độ khác nhé." : type === "vocabulary" ? "Hãy thêm từ đầu tiên để bắt đầu xây dựng kho học tập." : "Nội dung sẽ xuất hiện tại đây khi được thêm vào kho."}</p>
+          {type === "vocabulary" && !query && level === "Tất cả" && topic === "Tất cả" ? (
+            <Link className="button button-dark" href="/new-vocabulary"><Plus size={15} /> Thêm từ vựng đầu tiên</Link>
+          ) : (
+            <button className="button button-outline" onClick={() => { setQuery(""); setLevel("Tất cả"); setTopic("Tất cả"); }}>Xóa bộ lọc</button>
+          )}
+        </div>
+      ) : type === "vocabulary" ? (
+        <div className="vocabulary-groups">
+          {Array.from(vocabularyGroups, ([group, groupItems]) => (
+            <section className="vocabulary-topic-section" key={group}>
+              <div className="vocabulary-topic-heading">
+                <div><span className="eyebrow">CHỦ ĐỀ</span><h2>{group}</h2></div>
+                <span className="vocabulary-topic-count">{groupItems.length} từ</span>
+              </div>
+              <div className="vocabulary-grid">
+                {groupItems.map((item, index) => (
+                  <article className="vocabulary-card" key={String(item.id)}>
+                    <div className="vocabulary-card-top"><span className="word-level">{String(item.level)}</span><button aria-label={item.isFavorite ? "Bỏ yêu thích" : "Thêm yêu thích"} className={`icon-button favorite-button ${item.isFavorite ? "is-favorite" : ""}`} onClick={() => void saveProgress(item, "favorite")}><Heart size={17} fill={item.isFavorite ? "currentColor" : "none"} /></button></div>
+                    <div className="vocabulary-word">{String(item.kanji)}</div><div className="vocabulary-reading">{String(item.kana) !== String(item.kanji) && <span className="vocabulary-kana">{String(item.kana)}</span>}<span>{String(item.romaji)}</span><button aria-label={`Nghe ${String(item.kanji)}`} className="icon-button mini-audio" onClick={() => speak(String(item.kana))}><Volume2 size={16} /></button></div>
+                    <div className="vocabulary-meaning">{String(item.meaning)} <span>· {String(item.wordType)}</span></div>
+                    {(item.exampleJapanese || item.exampleVietnamese) && <div className="vocabulary-example"><span>{String(item.exampleJapanese)}</span><small>{String(item.exampleVietnamese)}</small></div>}
+                    <div className="vocabulary-actions"><button onClick={() => void saveProgress(item, "learned")}><Check size={14} /> Đã thuộc</button><button onClick={() => void saveProgress(item, "review")}>Đưa vào ôn tập</button></div>
+                    <span className="vocabulary-index">{String(index + 1).padStart(2, "0")}</span>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : type === "grammar" ? (
+        <div className="grammar-list">
+          {items.map((item) => (
+            <article className="grammar-card" key={String(item.id)}>
+              <div className="grammar-mark">文</div><div className="grammar-content"><div className="grammar-heading"><h2>{String(item.title)}</h2><span className="word-level">{String(item.level)}</span></div><p className="grammar-meaning">{String(item.meaning)}</p><div className="grammar-formula">{String(item.formula)}</div><p className="grammar-explanation">{String(item.explanation)}</p><div className="grammar-example"><span>{String(item.exampleJapanese)}</span><small>{String(item.exampleReading)} · {String(item.romaji)}</small><p>{String(item.exampleVietnamese)}</p></div><div className="grammar-note"><BookOpen size={14} /> {String(item.note)}</div></div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="kanji-grid">
+          {items.map((item) => (
+            <article className="kanji-card" key={String(item.id)}><div className="kanji-top"><span className="word-level">{String(item.level)}</span><span>{String(item.strokes)} nét</span></div><div className="kanji-character">{String(item.character)}</div><h2>{String(item.meaning)}</h2><div className="kanji-readings"><div><small>ÂM ON</small><span>{String(item.onyomi)}</span></div><div><small>ÂM KUN</small><span>{String(item.kunyomi)}</span></div></div><div className="kanji-radical">Bộ thủ <strong>{String(item.radical)}</strong></div><p className="kanji-examples">{String(item.examples)}</p></article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

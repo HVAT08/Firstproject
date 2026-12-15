@@ -1,0 +1,55 @@
+{
+  "name": "japanese-learning",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "predev": "prisma generate && prisma db push",
+    "dev": "next dev",
+    "prebuild": "prisma generate",
+    "build": "next build",
+    "prestart": "prisma db push",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "prisma:generate": "prisma generate",
+    "db:push": "prisma db push"
+  },
+  "dependencies": {
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "better-sqlite3": "12.11.1",
+    "bcryptjs": "^3.0.2",
+    "jose": "^6.1.0",
+    "lucide-react": "0.577.0",
+    "next": "16.5.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prisma": "7.10.1",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.56.0"
+  },
+  "allowScripts": {
+    "@prisma/client@7.10.1": true,
+    "@prisma/engines": true,
+    "better-sqlite3": true,
+    "esbuild": true,
+    "prisma@7.10.1": true
+  },
+  "overrides": {
+    "effect": "3.22.1"
+  }
+}
