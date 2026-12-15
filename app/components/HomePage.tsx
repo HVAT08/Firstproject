@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { ArrowDownRight, ArrowRight, BookOpen, ChevronRight, Clock3, Lightbulb, Play, Sparkles, Target, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -20,13 +19,6 @@ const learningPaths = [
   { title: "Ngữ pháp", japanese: "ぶんぽう", description: "Góc học ngữ pháp tiếng Nhật.", href: "/grammar", icon: Lightbulb, color: "amber", tag: "Ngữ pháp" },
   { title: "Kanji", japanese: "かんじ", description: "Danh mục Kanji tiếng Nhật.", href: "/kanji", icon: Sparkles, color: "sage", tag: "Kanji" },
   { title: "Luyện tập", japanese: "れんしゅう", description: "Ôn kiến thức bằng những câu hỏi vui.", href: "/practice", icon: Target, color: "lavender", tag: "Quiz" },
-];
-
-const japanScenes = [
-  { place: "FUJI · 山梨", japanese: "富士山", title: "Núi Phú Sĩ", image: "/images/japan-mountains.jpg", alt: "Núi Phú Sĩ phủ tuyết giữa mùa hoa anh đào", style: "fuji" },
-  { place: "春 · MÙA XUÂN", japanese: "桜", title: "Hoa anh đào", image: "/images/japan-sakura.jpg", alt: "Những cánh hoa anh đào hồng nở rộ", style: "sakura" },
-  { place: "小道 · NGÕ NHỎ", japanese: "灯", title: "Phố đèn lồng", image: "/images/japan-lanterns.jpg", alt: "Đèn lồng đỏ trong con phố Nhật Bản về đêm", style: "lanterns" },
-  { place: "渋谷 · TOKYO", japanese: "東京", title: "Nhịp sống Shibuya", image: "/images/japan-tokyo.jpg", alt: "Ngã tư Shibuya rực rỡ ánh đèn vào buổi tối", style: "tokyo" },
 ];
 
 function speak(text: string) {
@@ -93,34 +85,9 @@ export default function HomePage() {
         <Link href="/dashboard">Xem tiến độ <ArrowDownRight size={15} /></Link>
       </section>
 
-      <section className="japan-gallery" aria-labelledby="japan-gallery-title">
-        <div className="japan-gallery-heading">
-          <div>
-            <span className="eyebrow japan-gallery-kicker"><span>日本の四季</span> HÀNH TRÌNH KHÁM PHÁ</span>
-            <h2 id="japan-gallery-title">Nhật Bản qua <span>những khung hình</span></h2>
-            <p>Từ sắc hồng mùa xuân đến ánh đèn Tokyo — cùng khám phá vẻ đẹp xứ Phù Tang.</p>
-          </div>
-          <div className="japan-gallery-stamp" aria-hidden="true"><span>旅</span><small>JAPAN</small></div>
-        </div>
-        <div className="japan-photo-grid">
-          {japanScenes.map((scene, index) => (
-            <article className={`japan-photo-card japan-photo-${scene.style}`} key={scene.style}>
-              <Image alt={scene.alt} fill sizes="(max-width: 760px) 100vw, (max-width: 1120px) 50vw, 35vw" src={scene.image} />
-              <span className="japan-photo-overlay" />
-              <span className="japan-photo-index">0{index + 1} / 04</span>
-              <div className="japan-photo-caption">
-                <span>{scene.place}</span>
-                <strong>{scene.japanese}</strong>
-                <small>{scene.title}</small>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
       <section className="section-block">
         <div className="section-heading">
-          <div><span className="eyebrow section-kicker"><span>学びの入口</span> BẮT ĐẦU TỪ ĐÂU NHỈ?</span><h2>Một góc nhỏ để học <span>mỗi ngày</span></h2></div>
+          <div><span className="eyebrow">BẮT ĐẦU TỪ ĐÂU NHỈ?</span><h2>Một góc nhỏ để học <span>mỗi ngày</span></h2></div>
           <Link className="see-all-link" href="/vocabulary">Khám phá bài học <ArrowRight size={16} /></Link>
         </div>
         <div className="learning-grid">
@@ -138,7 +105,7 @@ export default function HomePage() {
 
       <section className="section-block today-section">
         <div className="section-heading">
-          <div><span className="eyebrow section-kicker"><span>今日のことば</span> TỪ VỰNG HÔM NAY</span><h2>Nhặt nhạnh vài <span>từ hay</span></h2></div>
+          <div><span className="eyebrow">ことば · TỪ VỰNG HÔM NAY</span><h2>Nhặt nhạnh vài <span>từ hay</span></h2></div>
           <Link className="see-all-link" href="/vocabulary">Xem tất cả từ vựng <ArrowRight size={16} /></Link>
         </div>
         {error && <div className="inline-error" role="status">{error}</div>}
