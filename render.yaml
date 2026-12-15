@@ -2,18 +2,16 @@ services:
   - type: web
     name: japanese-learning
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /
-    disk:
-      name: japanese-learning-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 24.0.0
       - key: DATABASE_URL
-        value: file:/var/data/dev.db
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
       - key: AUTH_SECRET
         generateValue: true

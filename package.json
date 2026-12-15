@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "predev": "prisma generate && prisma db push",
@@ -18,10 +18,10 @@
     "db:push": "prisma db push"
   },
   "dependencies": {
-    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/adapter-neon": "7.10.1",
     "@prisma/client": "7.10.1",
-    "better-sqlite3": "12.11.1",
     "bcryptjs": "^3.0.2",
+    "dotenv": "^18.0.10",
     "jose": "^6.1.0",
     "lucide-react": "0.577.0",
     "next": "16.5.1",
@@ -45,7 +45,6 @@
   "allowScripts": {
     "@prisma/client@7.10.1": true,
     "@prisma/engines": true,
-    "better-sqlite3": true,
     "esbuild": true,
     "prisma@7.10.1": true
   },
