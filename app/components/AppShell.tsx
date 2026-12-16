@@ -34,6 +34,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [authMessage, setAuthMessage] = useState("");
+  const primaryLinks = links.filter(({ href }) => ["/", "/vocabulary", "/grammar", "/kanji", "/practice", "/review"].includes(href));
 
   useEffect(() => {
     let active = true;
@@ -134,19 +135,38 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <button className="icon-button mobile-menu" aria-label="Mở menu" onClick={() => setMenuOpen(true)}>
             <Menu size={20} />
           </button>
-          <div className="breadcrumb"><span>Japanese Learning</span><span className="breadcrumb-slash">/</span><strong>{links.find((item) => item.href === pathname)?.label ?? (pathname === "/dashboard" ? "Tiến độ học" : pathname === "/login" ? "Tài khoản" : "Học tập")}</strong></div>
+          <Link className="top-brand" href="/" aria-label="Nihongo - Trang chủ">
+            <span className="top-brand-mark">✿</span>
+            <span><strong>Nihongo.</strong><small>JAPANESE LEARNING</small></span>
+          </Link>
+          <nav className="top-nav" aria-label="Điều hướng chính">
+            {primaryLinks.map(({ href, label }) => (
+              <Link className={`top-nav-link ${pathname === href ? "top-nav-link-active" : ""}`} href={href} key={href}>
+                {label}
+              </Link>
+            ))}
+          </nav>
           <form className="top-search" onSubmit={submitSearch}>
             <Search size={16} />
             <input aria-label="Tìm từ vựng" onChange={(event) => setSearch(event.target.value)} placeholder="Tìm từ vựng, Kanji..." value={search} />
             <kbd>↵</kbd>
           </form>
           {user ? (
-            <Link className="topbar-avatar" href="/dashboard" aria-label="Mở trang cá nhân">{user.name.slice(0, 1).toUpperCase()}</Link>
+            <div className="topbar-user">
+              <Link className="topbar-avatar" href="/dashboard" aria-label="Mở trang cá nhân">{user.name.slice(0, 1).toUpperCase()}</Link>
+              <button className="topbar-logout" onClick={() => void logout()} type="button">Thoát</button>
+            </div>
           ) : (
-            <Link className="topbar-signin" href="/login">Đăng nhập</Link>
+            <Link className="topbar-signin" href="/login">Tài khoản</Link>
           )}
         </header>
         <main className="page-content">{children}</main>
+        <footer className="site-footer">
+          <strong><span>✿</span> 日本語</strong>
+          <b>Nihongo Learning</b>
+          <p>Học tiếng Nhật mỗi ngày · Chậm mà chắc.</p>
+          <small>© 2026 Japanese Learning · Dành cho người học tiếng Nhật</small>
+        </footer>
       </div>
     </div>
   );
