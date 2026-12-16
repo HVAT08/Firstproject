@@ -14,6 +14,7 @@ type VocabularyEntry = {
 
 type VocabularyField = Exclude<keyof VocabularyEntry, "clientId">;
 type SaveResult = { added: number; skipped: number };
+type ImportSaveResult = SaveResult & { unassigned: number };
 
 function createEntry(clientId: number): VocabularyEntry {
   return { clientId, japanese: "", meaning: "", topic: "" };
@@ -31,7 +32,7 @@ export default function NewVocabularyPage() {
   const [importEntries, setImportEntries] = useState<VocabularyEntry[]>([]);
   const [importError, setImportError] = useState("");
   const [importNotice, setImportNotice] = useState("");
-  const [importResult, setImportResult] = useState<SaveResult | null>(null);
+  const [importResult, setImportResult] = useState<ImportSaveResult | null>(null);
   const [importing, setImporting] = useState(false);
   const [savingImport, setSavingImport] = useState(false);
   const nextId = useRef(2);
@@ -141,6 +142,11 @@ export default function NewVocabularyPage() {
     event.preventDefault();
     setImportError("");
     setImportResult(null);
+    const selectedEntries = importEntries.filter((entry) => entry.topic);
+    if (selectedEntries.length === 0) {
+      setImportError("Chọn chủ đề cho ít nhất một từ để lưu.");
+      return;
+    }
     setSavingImport(true);
 
     try {
@@ -148,12 +154,16 @@ export default function NewVocabularyPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          vocabularies: importEntries.map(({ japanese, meaning, topic }) => ({ japanese, meaning, topic })),
+          vocabularies: selectedEntries.map(({ japanese, meaning, topic }) => ({ japanese, meaning, topic })),
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Chưa lưu được các từ đã nhập.");
-      setImportResult({ added: data.added, skipped: data.skipped });
+      setImportResult({
+        added: data.added,
+        skipped: data.skipped,
+        unassigned: importEntries.length - selectedEntries.length,
+      });
       setImportNotice("");
       setImportEntries([]);
     } catch (saveError) {
@@ -164,6 +174,7 @@ export default function NewVocabularyPage() {
   }
 
   const topicOptions = topics.map((item) => <option key={item} value={item}>{item}</option>);
+  const selectedImportCount = importEntries.filter((entry) => entry.topic).length;
 
   return (
     <div className="catalog-page new-vocabulary-page">
@@ -223,14 +234,14 @@ export default function NewVocabularyPage() {
         </form>
         <p className="vocabulary-import-help">Chỉ nhập Hiragana/Katakana kèm nghĩa tiếng Việt; dòng thiếu một trong hai sẽ được bỏ qua. Tối đa {MAX_VOCABULARY_BATCH_SIZE} từ và 1 MB. Chủ đề mặc định được điền cho nhanh; bạn có thể đổi chủ đề riêng cho từng từ trước khi lưu.</p>
         {importNotice && <p className="vocabulary-import-result" role="status">{importNotice}</p>}
-        {importResult && <p className="vocabulary-import-result" role="status">Đã thêm {importResult.added} từ, bỏ qua {importResult.skipped} từ trùng.</p>}
+        {importResult && <p className="vocabulary-import-result" role="status">Đã thêm {importResult.added} từ{importResult.unassigned > 0 ? `; bỏ qua ${importResult.unassigned} từ chưa chọn chủ đề` : ""}{importResult.skipped > 0 ? `; bỏ qua ${importResult.skipped} từ trùng` : ""}.</p>}
         {importError && <p className="vocabulary-import-error" role="alert">{importError}{importError.includes("Đăng nhập") && <> · <Link href="/login">Đăng nhập ngay</Link></>}</p>}
         {topics.length === 0 && !topicError && <p className="vocabulary-import-help">Hãy <Link href="/vocabulary">tạo chủ đề</Link> trước khi nhập từ.</p>}
 
         {importEntries.length > 0 && (
           <form className="import-preview" onSubmit={(event) => void saveImportedEntries(event)}>
             <div className="import-preview-heading">
-              <div><strong>Xem lại và phân chủ đề</strong><small>{importEntries.length} từ được đọc từ liên kết. Chọn chủ đề phù hợp cho từng dòng.</small></div>
+              <div><strong>Xem lại và phân chủ đề</strong><small>{importEntries.length} từ được đọc từ liên kết. Chỉ từ có chủ đề được chọn mới được lưu; các từ còn lại sẽ bị bỏ qua.</small></div>
             </div>
             <div className="import-preview-list">
               {importEntries.map((entry, index) => (
@@ -240,8 +251,8 @@ export default function NewVocabularyPage() {
                     <span>{entry.meaning}</span>
                   </div>
                   <label className="new-word-field">
-                    <span>Chủ đề cho từ {String(index + 1).padStart(2, "0")} *</span>
-                    <select onChange={(event) => updateImportedTopic(entry.clientId, event.target.value)} required value={entry.topic}>
+                    <span>Chủ đề cho từ {String(index + 1).padStart(2, "0")} (tùy chọn)</span>
+                    <select onChange={(event) => updateImportedTopic(entry.clientId, event.target.value)} value={entry.topic}>
                       <option value="">Chọn chủ đề</option>
                       {topicOptions}
                     </select>
@@ -249,8 +260,8 @@ export default function NewVocabularyPage() {
                 </div>
               ))}
             </div>
-            <button className="button button-dark import-preview-save" disabled={savingImport || importEntries.some((entry) => !entry.topic)} type="submit">
-              <Check size={15} /> {savingImport ? "Đang lưu..." : `Lưu ${importEntries.length} từ đã phân chủ đề`}
+            <button className="button button-dark import-preview-save" disabled={savingImport || selectedImportCount === 0} type="submit">
+              <Check size={15} /> {savingImport ? "Đang lưu..." : `Lưu ${selectedImportCount} từ đã chọn chủ đề`}
             </button>
           </form>
         )}
