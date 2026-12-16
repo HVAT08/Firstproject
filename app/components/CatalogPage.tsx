@@ -2,7 +2,28 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Check, ChevronRight, Folder, Heart, Plus, Search, Volume2 } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  BriefcaseBusiness,
+  Check,
+  ChevronRight,
+  Clock,
+  Folder,
+  GraduationCap,
+  Heart,
+  Leaf,
+  MapPin,
+  MessageCircle,
+  Palette,
+  Plane,
+  Plus,
+  Search,
+  ShoppingBag,
+  Utensils,
+  Users,
+  Volume2,
+} from "lucide-react";
 
 type Entry = Record<string, string | number | boolean | null>;
 type CatalogType = "vocabulary" | "grammar" | "kanji";
@@ -12,6 +33,30 @@ const titles: Record<CatalogType, { label: string; subtitle: string; eyebrow: st
   grammar: { label: "Ngữ pháp", subtitle: "Hiểu cách dùng qua công thức ngắn gọn và ví dụ thực tế.", eyebrow: "ぶんぽう · GÓC NGỮ PHÁP" },
   kanji: { label: "Kanji", subtitle: "Khám phá nét chữ, âm đọc và những từ ghép quen thuộc.", eyebrow: "漢字 · KANJI MỖI NGÀY" },
 };
+
+const topicIconRules = [
+  { keywords: ["am thuc", "do an", "mon an", "food"], Icon: Utensils },
+  { keywords: ["du lich", "di chuyen", "phuong tien", "travel"], Icon: Plane },
+  { keywords: ["gia dinh", "con nguoi", "family", "people"], Icon: Users },
+  { keywords: ["truong hoc", "hoc tap", "giao duc", "school", "study", "n5", "n4", "n3", "n2", "n1"], Icon: GraduationCap },
+  { keywords: ["cong viec", "nghe nghiep", "work", "job"], Icon: BriefcaseBusiness },
+  { keywords: ["thoi gian", "ngay thang", "time", "date"], Icon: Clock },
+  { keywords: ["thien nhien", "cay coi", "nature"], Icon: Leaf },
+  { keywords: ["dia diem", "vi tri", "phuong huong", "places", "location"], Icon: MapPin },
+  { keywords: ["chao hoi", "giao tiep", "greetings", "communication"], Icon: MessageCircle },
+  { keywords: ["mau sac", "colors"], Icon: Palette },
+  { keywords: ["mua sam", "cua hang", "shopping"], Icon: ShoppingBag },
+  { keywords: ["tu vung", "ngu phap", "language", "study"], Icon: BookOpen },
+] as const;
+
+function getTopicIcon(topic: string) {
+  const normalized = topic
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("vi")
+    .replace(/đ/g, "d");
+  return topicIconRules.find(({ keywords }) => keywords.some((keyword) => normalized.includes(keyword)))?.Icon ?? Folder;
+}
 
 function speak(text: string) {
   if (!("speechSynthesis" in window)) return;
@@ -217,13 +262,16 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
           </div>
         ) : (
           <div className="vocabulary-folders">
-            {vocabularyFolders.map((folder) => (
-              <button className="vocabulary-folder-card" key={folder.name} onClick={() => setSelectedTopic(folder.name)} type="button">
-                <span className="vocabulary-folder-icon"><Folder size={21} /></span>
-                <span className="vocabulary-folder-copy"><strong>{folder.name}</strong><small>{folder.items.length ? `${folder.items.length} từ vựng` : "Chưa có từ vựng"}</small></span>
-                <ChevronRight className="vocabulary-folder-chevron" size={16} />
-              </button>
-            ))}
+            {vocabularyFolders.map((folder) => {
+              const TopicIcon = getTopicIcon(folder.name);
+              return (
+                <button className="vocabulary-folder-card" key={folder.name} onClick={() => setSelectedTopic(folder.name)} type="button">
+                  <span className="vocabulary-folder-icon"><TopicIcon aria-hidden="true" size={21} /></span>
+                  <span className="vocabulary-folder-copy"><strong>{folder.name}</strong><small>{folder.items.length ? `${folder.items.length} từ vựng` : "Chưa có từ vựng"}</small></span>
+                  <ChevronRight className="vocabulary-folder-chevron" size={16} />
+                </button>
+              );
+            })}
           </div>
         )
       ) : items.length === 0 ? (
