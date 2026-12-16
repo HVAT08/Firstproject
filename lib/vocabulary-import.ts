@@ -10,6 +10,7 @@ export type VocabularyPair = {
 const MAX_PAGE_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 3;
 const JAPANESE_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+$/u;
+const JAPANESE_KANA_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・]+$/u;
 const VIETNAMESE_DIACRITICS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 
 export class VocabularyImportError extends Error {}
@@ -21,6 +22,20 @@ export function normalizeJapaneseWord(value: string) {
 export function isJapaneseVocabularyWord(value: string) {
   const normalized = value.normalize("NFKC").trim();
   return normalized.length > 0 && normalized.length <= 80 && JAPANESE_WORD.test(normalized);
+}
+
+export function isKanaVocabularyWord(value: string) {
+  const normalized = value.normalize("NFKC").trim();
+  return normalized.length > 0 && normalized.length <= 80 &&
+    /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(normalized) &&
+    JAPANESE_KANA_WORD.test(normalized);
+}
+
+function extractKanaWord(value: string) {
+  const cleaned = value.replace(/^\uFEFF/, "").replace(/^[\s•●*]+/, "").replace(/^[\d.、)]+\s*/, "").trim();
+  if (isKanaVocabularyWord(cleaned)) return cleaned;
+  const reading = cleaned.match(/[（(]([\p{Script=Hiragana}\p{Script=Katakana}ー・]+)[）)]$/u)?.[1] ?? "";
+  return isKanaVocabularyWord(reading) ? reading : "";
 }
 
 export function isVietnameseMeaning(value: string) {
@@ -279,10 +294,9 @@ function parseVocabularyLine(line: string): VocabularyPair | null {
   const pair = delimited ?? cleaned.match(/^([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+)\s+(.+)$/u);
   if (!pair) return null;
 
-  const rawJapanese = pair[1].trim().replace(/^[\d.、)]+\s*/, "");
-  const japanese = rawJapanese.match(/^([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+)(?:\s*[（(][^()（）]*[）)])?$/u)?.[1] ?? "";
+  const japanese = extractKanaWord(pair[1]);
   const meaning = pair[2].trim().replace(/^["'“”‘’「」『』]+|["'“”‘’「」『』]+$/g, "");
-  if (!isJapaneseVocabularyWord(japanese) || !isVietnameseMeaning(meaning)) {
+  if (!japanese || !isVietnameseMeaning(meaning)) {
     return null;
   }
   return { japanese, meaning };
@@ -294,12 +308,7 @@ function parseVocabularyTableRow(line: string): VocabularyPair | null {
 
   const japanese = cells
     .map((cell) => {
-      const candidate = cell
-        .replace(/^\uFEFF/, "")
-        .replace(/^[\s•●*]+/, "")
-        .replace(/^[\d.、)]+\s*/, "")
-        .match(/^([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+)(?:\s*[（(][^()（）]*[）)])?$/u)?.[1] ?? "";
-      return isJapaneseVocabularyWord(candidate) ? candidate : "";
+      return extractKanaWord(cell);
     })
     .find(Boolean);
   const meaning = [...cells].reverse().find(isVietnameseMeaning);

@@ -221,7 +221,7 @@ export default function NewVocabularyPage() {
             </select>
           </label>
         </form>
-        <p className="vocabulary-import-help">Chỉ đọc trang công khai, tối đa {MAX_VOCABULARY_BATCH_SIZE} từ và 1 MB. Chủ đề mặc định được điền cho nhanh; bạn có thể đổi chủ đề riêng cho từng từ trước khi lưu.</p>
+        <p className="vocabulary-import-help">Chỉ nhập Hiragana/Katakana kèm nghĩa tiếng Việt; dòng thiếu một trong hai sẽ được bỏ qua. Tối đa {MAX_VOCABULARY_BATCH_SIZE} từ và 1 MB. Chủ đề mặc định được điền cho nhanh; bạn có thể đổi chủ đề riêng cho từng từ trước khi lưu.</p>
         {importNotice && <p className="vocabulary-import-result" role="status">{importNotice}</p>}
         {importResult && <p className="vocabulary-import-result" role="status">Đã thêm {importResult.added} từ, bỏ qua {importResult.skipped} từ trùng.</p>}
         {importError && <p className="vocabulary-import-error" role="alert">{importError}{importError.includes("Đăng nhập") && <> · <Link href="/login">Đăng nhập ngay</Link></>}</p>}

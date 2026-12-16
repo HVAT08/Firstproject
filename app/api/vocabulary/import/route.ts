@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 
   const pairs = extractVocabularyPairs(text, true);
   if (pairs.length === 0) {
-    return errorResponse("Không tìm thấy cặp từ Nhật–Việt hoặc bảng từ vựng có cột tiếng Nhật và tiếng Việt.", 422);
+    return errorResponse("Không tìm thấy từ có cách viết bằng Hiragana/Katakana và nghĩa tiếng Việt. Các dòng thiếu một trong hai sẽ được bỏ qua.", 422);
   }
   if (pairs.length > MAX_VOCABULARY_BATCH_SIZE) {
     return errorResponse(`Trang có hơn ${MAX_VOCABULARY_BATCH_SIZE} từ phù hợp. Hãy chia nội dung thành các trang nhỏ hơn.`, 413);

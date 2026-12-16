@@ -3,25 +3,27 @@ import test from "node:test";
 import {
   extractVocabularyPairs,
   fetchPublicPageText,
+  isKanaVocabularyWord,
   isJapaneseVocabularyWord,
   isVietnameseMeaning,
   VocabularyImportError,
 } from "../lib/vocabulary-import";
 
-test("extracts Japanese words and Vietnamese meanings from separated text", () => {
+test("extracts kana words and Vietnamese meanings from separated text", () => {
   assert.deepEqual(
     extractVocabularyPairs("桜 - hoa anh đào\n学校: trường học\nsakura - hoa anh đào"),
-    [
-      { japanese: "桜", meaning: "hoa anh đào" },
-      { japanese: "学校", meaning: "trường học" },
-    ],
+    [],
   );
+  assert.deepEqual(extractVocabularyPairs("さくら - hoa anh đào\nがっこう: trường học"), [
+    { japanese: "さくら", meaning: "hoa anh đào" },
+    { japanese: "がっこう", meaning: "trường học" },
+  ]);
 });
 
-test("extracts pairs from HTML tables and decodes entities", () => {
+test("extracts kana pairs from HTML tables and decodes entities", () => {
   assert.deepEqual(
-    extractVocabularyPairs("<table><tr><td>猫</td><td>m&egrave;o</td></tr></table>", true),
-    [{ japanese: "猫", meaning: "mèo" }],
+    extractVocabularyPairs("<table><tr><td>ねこ</td><td>m&egrave;o</td></tr></table>", true),
+    [{ japanese: "ねこ", meaning: "mèo" }],
   );
 });
 
@@ -34,25 +36,32 @@ test("extracts Japanese and Vietnamese columns from multi-column vocabulary tabl
       true,
     ),
     [
-      { japanese: "朝", meaning: "Buổi sáng" },
+      { japanese: "あさ", meaning: "Buổi sáng" },
       { japanese: "メートル", meaning: "Mét" },
     ],
   );
 });
 
 test("ignores duplicate spellings and values containing non-Japanese scripts", () => {
-  assert.deepEqual(
-    extractVocabularyPairs("さくら - hoa anh đào\nさくら - hoa anh đào\nsakura - hoa anh đào\n学校 - Japanese 学校"),
-    [{ japanese: "さくら", meaning: "hoa anh đào" }],
-  );
+  assert.deepEqual(extractVocabularyPairs("さくら - hoa anh đào\nさくら - hoa anh đào\nsakura - hoa anh đào\n学校 - trường học"), [
+    { japanese: "さくら", meaning: "hoa anh đào" },
+  ]);
+  assert.equal(isKanaVocabularyWord("ひらがな"), true);
+  assert.equal(isKanaVocabularyWord("カタカナ"), true);
+  assert.equal(isKanaVocabularyWord("日本語"), false);
+  assert.equal(isKanaVocabularyWord("nihongo"), false);
+  assert.equal(isKanaVocabularyWord("ー"), false);
+  assert.equal(isKanaVocabularyWord("あさ English"), false);
   assert.equal(isJapaneseVocabularyWord("日本語"), true);
   assert.equal(isJapaneseVocabularyWord("nihongo"), false);
-  assert.equal(isJapaneseVocabularyWord("日本語 English"), false);
   assert.equal(isVietnameseMeaning("hoa anh đào"), true);
   assert.equal(isVietnameseMeaning("Đẹp"), true);
   assert.equal(isVietnameseMeaning("sakura"), false);
   assert.deepEqual(extractVocabularyPairs("桜（さくら） - hoa anh đào"), [
-    { japanese: "桜", meaning: "hoa anh đào" },
+    { japanese: "さくら", meaning: "hoa anh đào" },
+  ]);
+  assert.deepEqual(extractVocabularyPairs("朝 - Buổi sáng\nあさ - \nメートル -"), [
+    { japanese: "あさ", meaning: "Buổi sáng" },
   ]);
 });
 
