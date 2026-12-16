@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, BookOpen, Check, Link2, Plus, Send, Trash2 } from "lucide-react";
-import { MAX_VOCABULARY_BATCH_SIZE } from "@/lib/vocabulary-constants";
+import { ArrowRight, BookOpen, Check, FileUp, Link2, Plus, Send, Trash2 } from "lucide-react";
+import { MAX_VOCABULARY_BATCH_SIZE, MAX_VOCABULARY_IMPORT_FILE_SIZE } from "@/lib/vocabulary-constants";
 
 type VocabularyEntry = {
   clientId: number;
@@ -35,7 +35,9 @@ export default function NewVocabularyPage() {
   const [importResult, setImportResult] = useState<ImportSaveResult | null>(null);
   const [importing, setImporting] = useState(false);
   const [savingImport, setSavingImport] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const nextId = useRef(2);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -118,16 +120,54 @@ export default function NewVocabularyPage() {
       if (!Array.isArray(data.vocabularies) || data.vocabularies.length === 0) {
         throw new Error("Không nhận được danh sách từ hợp lệ từ trang web.");
       }
-      setImportEntries(data.vocabularies.map((entry: { japanese: string; meaning: string }) => ({
-        clientId: nextId.current++,
-        japanese: entry.japanese,
-        meaning: entry.meaning,
-        topic: importTopic,
-      })));
-      setImportNotice(`Đã tìm thấy ${data.vocabularies.length} từ. Hãy kiểm tra và chọn chủ đề cho từng từ trước khi lưu.`);
+      showImportPreview(data.vocabularies, "liên kết");
       setUrl("");
     } catch (importSubmitError) {
       setImportError(importSubmitError instanceof Error ? importSubmitError.message : "Không thể kết nối để đọc liên kết.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function showImportPreview(vocabularies: { japanese: string; meaning: string }[], source: string) {
+    setImportEntries(vocabularies.map((entry) => ({
+      clientId: nextId.current++,
+      japanese: entry.japanese,
+      meaning: entry.meaning,
+      topic: importTopic,
+    })));
+    setImportNotice(`Đã tìm thấy ${vocabularies.length} từ từ ${source}. Hãy kiểm tra và chọn chủ đề cho từng từ trước khi lưu.`);
+  }
+
+  async function importFromFile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setImportError("");
+    setImportNotice("");
+    setImportResult(null);
+    if (!selectedFile) {
+      setImportError("Chọn một tệp trước khi đọc từ vựng.");
+      return;
+    }
+    if (selectedFile.size > MAX_VOCABULARY_IMPORT_FILE_SIZE) {
+      setImportError("Dung lượng tệp vượt quá giới hạn 10 MB.");
+      return;
+    }
+    setImporting(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      const response = await fetch("/api/vocabulary/import/file", { method: "POST", body: formData });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Chưa nhập được từ tệp.");
+      if (!Array.isArray(data.vocabularies) || data.vocabularies.length === 0) {
+        throw new Error("Không nhận được danh sách từ hợp lệ từ tệp.");
+      }
+      showImportPreview(data.vocabularies, "tệp");
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (importSubmitError) {
+      setImportError(importSubmitError instanceof Error ? importSubmitError.message : "Không thể kết nối để đọc tệp.");
     } finally {
       setImporting(false);
     }
@@ -225,7 +265,7 @@ export default function NewVocabularyPage() {
             </button>
           </label>
           <label className="new-word-field import-topic-select">
-            <span>Chủ đề mặc định (tùy chọn)</span>
+            <span>Chủ đề mặc định cho danh sách nhập (tùy chọn)</span>
             <select onChange={(event) => setImportTopic(event.target.value)} value={importTopic}>
               <option value="">Chọn riêng cho từng từ</option>
               {topicOptions}
@@ -233,6 +273,31 @@ export default function NewVocabularyPage() {
           </label>
         </form>
         <p className="vocabulary-import-help">Chỉ nhập Hiragana/Katakana kèm nghĩa tiếng Việt; dòng thiếu một trong hai sẽ được bỏ qua. Tối đa {MAX_VOCABULARY_BATCH_SIZE} từ và 1 MB. Chủ đề mặc định được điền cho nhanh; bạn có thể đổi chủ đề riêng cho từng từ trước khi lưu.</p>
+        <div className="vocabulary-file-import">
+          <div className="vocabulary-import-heading">
+            <span className="learning-icon"><FileUp size={18} /></span>
+            <div>
+              <strong>Thêm từ từ tệp</strong>
+              <small>Đọc danh sách từ vựng từ Word, PDF hoặc tệp văn bản.</small>
+            </div>
+          </div>
+          <form className="vocabulary-import-file-form" onSubmit={(event) => void importFromFile(event)}>
+            <label className="vocabulary-import-chat vocabulary-import-file">
+              <span className="sr-only">Chọn tệp từ vựng</span>
+              <input
+                accept=".docx,.pdf,.txt,.csv"
+                onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
+                ref={fileInputRef}
+                required
+                type="file"
+              />
+              <button className="button button-dark" disabled={importing || !selectedFile || topics.length === 0} type="submit">
+                <FileUp size={15} /> {importing ? "Đang đọc..." : "Đọc tệp"}
+              </button>
+            </label>
+          </form>
+          <p className="vocabulary-import-help">Hỗ trợ .docx, PDF có văn bản, .txt và .csv (tối đa 10 MB). PDF scan ảnh và Word .doc chưa được hỗ trợ; tệp chỉ dùng để đọc, không được lưu trên máy chủ. Chủ đề mặc định phía trên áp dụng cho cả nhập từ liên kết và tệp.</p>
+        </div>
         {importNotice && <p className="vocabulary-import-result" role="status">{importNotice}</p>}
         {importResult && <p className="vocabulary-import-result" role="status">Đã thêm {importResult.added} từ{importResult.unassigned > 0 ? `; bỏ qua ${importResult.unassigned} từ chưa chọn chủ đề` : ""}{importResult.skipped > 0 ? `; bỏ qua ${importResult.skipped} từ trùng` : ""}.</p>}
         {importError && <p className="vocabulary-import-error" role="alert">{importError}{importError.includes("Đăng nhập") && <> · <Link href="/login">Đăng nhập ngay</Link></>}</p>}
@@ -241,7 +306,7 @@ export default function NewVocabularyPage() {
         {importEntries.length > 0 && (
           <form className="import-preview" onSubmit={(event) => void saveImportedEntries(event)}>
             <div className="import-preview-heading">
-              <div><strong>Xem lại và phân chủ đề</strong><small>{importEntries.length} từ được đọc từ liên kết. Chỉ từ có chủ đề được chọn mới được lưu; các từ còn lại sẽ bị bỏ qua.</small></div>
+              <div><strong>Xem lại và phân chủ đề</strong><small>{importEntries.length} từ được đọc. Chỉ từ có chủ đề được chọn mới được lưu; các từ còn lại sẽ bị bỏ qua.</small></div>
             </div>
             <div className="import-preview-list">
               {importEntries.map((entry, index) => (

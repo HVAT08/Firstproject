@@ -63,6 +63,7 @@ test("ignores duplicate spellings and values containing non-Japanese scripts", (
   assert.deepEqual(extractVocabularyPairs("朝 - Buổi sáng\nあさ - \nメートル -"), [
     { japanese: "あさ", meaning: "Buổi sáng" },
   ]);
+  assert.deepEqual(extractVocabularyPairs("朝 - Buổi sáng\n\nあさ -"), []);
 });
 
 test("refuses non-HTTPS and private-network URLs before making a request", async () => {

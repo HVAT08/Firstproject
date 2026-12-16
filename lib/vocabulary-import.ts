@@ -12,6 +12,7 @@ const MAX_REDIRECTS = 3;
 const JAPANESE_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+$/u;
 const JAPANESE_KANA_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・]+$/u;
 const VIETNAMESE_DIACRITICS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+const MEANING_CLOSING_QUOTES: Record<string, string> = { '"': '"', "'": "'", "“": "”", "‘": "’", "「": "」", "『": "』" };
 
 export class VocabularyImportError extends Error {}
 
@@ -295,11 +296,27 @@ function parseVocabularyLine(line: string): VocabularyPair | null {
   if (!pair) return null;
 
   const japanese = extractKanaWord(pair[1]);
-  const meaning = pair[2].trim().replace(/^["'“”‘’「」『』]+|["'“”‘’「」『』]+$/g, "");
+  let meaning = pair[2].trim();
+  if (meaning.length >= 2 && MEANING_CLOSING_QUOTES[meaning[0]] === meaning[meaning.length - 1]) {
+    meaning = meaning.slice(1, -1).trim();
+  }
   if (!japanese || !isVietnameseMeaning(meaning)) {
     return null;
   }
   return { japanese, meaning };
+}
+
+function parseKanjiMeaningLine(line: string) {
+  const cleaned = line.replace(/^\uFEFF/, "").replace(/^[\s•●*]+/, "").trim();
+  const pair = cleaned.match(/^([\p{Script=Han}々]+)(?:\t+|[|]\s*|[:：]\s*| {2,}|\s+[—–-]\s+)(.+)$/u);
+  if (!pair || !isVietnameseMeaning(pair[2])) return null;
+  return pair[2].trim();
+}
+
+function parseKanaLineWithoutMeaning(line: string) {
+  const cleaned = line.replace(/^\uFEFF/, "").replace(/^[\s•●*]+/, "");
+  const pair = cleaned.match(/^([\p{Script=Hiragana}\p{Script=Katakana}ー・]+)(?:\t+|[|]\s*|[:：]\s*| {2,}|[ \t]*[—–-][ \t]*)$/u);
+  return pair && isKanaVocabularyWord(pair[1]) ? pair[1] : null;
 }
 
 function parseVocabularyTableRow(line: string): VocabularyPair | null {
@@ -320,11 +337,24 @@ function parseVocabularyTableRow(line: string): VocabularyPair | null {
 export function extractVocabularyPairs(content: string, isHtml = false): VocabularyPair[] {
   const text = isHtml ? htmlToText(content) : content;
   const pairs = new Map<string, VocabularyPair>();
+  let pendingKanjiMeaning: string | null = null;
   for (const line of text.split(/\r?\n/)) {
     const pair = parseVocabularyTableRow(line) ?? parseVocabularyLine(line);
-    if (!pair) continue;
-    const key = normalizeJapaneseWord(pair.japanese);
-    if (!pairs.has(key)) pairs.set(key, pair);
+    if (pair) {
+      const key = normalizeJapaneseWord(pair.japanese);
+      if (!pairs.has(key)) pairs.set(key, pair);
+      pendingKanjiMeaning = null;
+      continue;
+    }
+
+    const kanaWord = parseKanaLineWithoutMeaning(line);
+    if (kanaWord && pendingKanjiMeaning) {
+      const key = normalizeJapaneseWord(kanaWord);
+      if (!pairs.has(key)) pairs.set(key, { japanese: kanaWord, meaning: pendingKanjiMeaning });
+      pendingKanjiMeaning = null;
+      continue;
+    }
+    pendingKanjiMeaning = parseKanjiMeaningLine(line);
   }
   return [...pairs.values()];
 }
