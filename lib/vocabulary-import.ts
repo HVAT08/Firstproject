@@ -35,7 +35,11 @@ export function isKanaVocabularyWord(value: string) {
 function extractKanaWord(value: string) {
   const cleaned = value.replace(/^\uFEFF/, "").replace(/^[\s•●*]+/, "").replace(/^[\d.、)]+\s*/, "").trim();
   if (isKanaVocabularyWord(cleaned)) return cleaned;
-  const reading = cleaned.match(/[（(]([\p{Script=Hiragana}\p{Script=Katakana}ー・]+)[）)]$/u)?.[1] ?? "";
+  const match = cleaned.match(/^(.*?)\s*[（(]([\p{Script=Hiragana}\p{Script=Katakana}ー・]+)[）)]$/u);
+  if (!match) return "";
+  const base = match[1].trim();
+  const reading = match[2];
+  if (isKanaVocabularyWord(base)) return `${base}${reading}`;
   return isKanaVocabularyWord(reading) ? reading : "";
 }
 
@@ -275,7 +279,11 @@ function decodeHtmlEntities(value: string) {
 }
 
 function htmlToText(html: string) {
-  const normalizedHtml = html.replace(/<\/(td|th)\s*>\s*<(td|th)\b/gi, "</$1><$2");
+  const normalizedHtml = html
+    .replace(/<\/(td|th)\s*>\s*<(td|th)\b/gi, "</$1><$2")
+    .replace(/<(td|th)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi, (_match, tag: string, attributes: string, cellHtml: string) =>
+      `<${tag}${attributes}>${cellHtml.replace(/<\/?p\b[^>]*>/gi, " ")}</${tag}>`,
+    );
   const body = normalizedHtml.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? normalizedHtml;
   return decodeHtmlEntities(
     body

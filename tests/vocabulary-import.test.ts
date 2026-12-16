@@ -27,6 +27,16 @@ test("extracts kana pairs from HTML tables and decodes entities", () => {
   );
 });
 
+test("extracts entries from DOCX-style tables with paragraph-wrapped cells", () => {
+  assert.deepEqual(
+    extractVocabularyPairs(
+      "<table><tr><td><p>1</p></td><td><p>ハンサム（な）</p></td><td><p>Đẹp trai</p></td></tr></table>",
+      true,
+    ),
+    [{ japanese: "ハンサムな", meaning: "Đẹp trai" }],
+  );
+});
+
 test("extracts Japanese and Vietnamese columns from multi-column vocabulary tables", () => {
   assert.deepEqual(
     extractVocabularyPairs(
