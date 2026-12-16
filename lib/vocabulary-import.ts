@@ -9,7 +9,7 @@ export type VocabularyPair = {
 
 const MAX_PAGE_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 3;
-const JAPANESE_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+$/u;
+const JAPANESE_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+(?:\([\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+\))?$/u;
 const JAPANESE_KANA_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・]+(?:(?:（[\p{Script=Hiragana}\p{Script=Katakana}ー・]+）)|(?:\([\p{Script=Hiragana}\p{Script=Katakana}ー・]+\)))?$/u;
 const VIETNAMESE_DIACRITICS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 const MEANING_CLOSING_QUOTES: Record<string, string> = { '"': '"', "'": "'", "“": "”", "‘": "’", "「": "」", "『": "』" };

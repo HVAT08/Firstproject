@@ -66,6 +66,9 @@ test("ignores duplicate spellings and values containing non-Japanese scripts", (
   assert.equal(isKanaVocabularyWord("ー"), false);
   assert.equal(isKanaVocabularyWord("あさ English"), false);
   assert.equal(isJapaneseVocabularyWord("日本語"), true);
+  assert.equal(isJapaneseVocabularyWord("ハンサム（な）"), true);
+  assert.equal(isJapaneseVocabularyWord("ハンサム(な)"), true);
+  assert.equal(isJapaneseVocabularyWord("ハン（サ）ム"), false);
   assert.equal(isJapaneseVocabularyWord("nihongo"), false);
   assert.equal(isVietnameseMeaning("hoa anh đào"), true);
   assert.equal(isVietnameseMeaning("Đẹp"), true);
