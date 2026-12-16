@@ -61,7 +61,7 @@ npm start
 node --import tsx --test tests\vocabulary-import.test.ts
 ```
 
-Prisma dùng Neon driver adapter. `DATABASE_URL` được dùng cho runtime qua connection pool; lệnh Prisma CLI dùng `DATABASE_URL_UNPOOLED` để kết nối trực tiếp. Lệnh `build` tạo Prisma Client; khi khởi động production, schema được áp dụng tự động. Khi cần thao tác riêng với database:
+Prisma dùng Neon driver adapter. `DATABASE_URL` được dùng cho runtime qua connection pool; lệnh Prisma CLI dùng `DATABASE_URL_UNPOOLED` để kết nối trực tiếp. Lệnh `build` tạo Prisma Client; lệnh khởi động production chỉ chạy web server và không thay đổi schema. Trước khi deploy thay đổi schema, chạy `npm run db:push` với `DATABASE_URL_UNPOOLED` trỏ đến database cần cập nhật. Khi cần thao tác riêng với database:
 
 ```powershell
 npm run db:push
@@ -71,7 +71,7 @@ Database SQLite `dev.db` cũ, nếu có, được giữ nguyên làm bản lưu 
 
 ## Đưa website lên Internet (Render)
 
-Repository có sẵn cấu hình [`render.yaml`](./render.yaml) cho Render Free. Tạo project Neon Free trước, sau đó chọn Render Blueprint và kết nối repository. Điền connection string pooled của Neon vào `DATABASE_URL`, direct vào `DATABASE_URL_UNPOOLED`; Render tự tạo `AUTH_SECRET` và áp dụng schema khi dịch vụ khởi động. Không cần persistent disk vì database được lưu trên Neon.
+Repository có sẵn cấu hình [`render.yaml`](./render.yaml) cho Render Free. Tạo project Neon Free trước, sau đó chọn Render Blueprint và kết nối repository. Điền connection string pooled của Neon vào `DATABASE_URL`, direct vào `DATABASE_URL_UNPOOLED`; Render tự tạo `AUTH_SECRET`. Trước lần deploy đầu tiên hoặc khi schema thay đổi, chạy `npm run db:push` với `DATABASE_URL_UNPOOLED` trỏ đến Neon. Không chạy lệnh cập nhật schema trong lúc khởi động dịch vụ để web server có thể sẵn sàng nhanh chóng. Không cần persistent disk vì database được lưu trên Neon.
 
 Render Free có thể đưa website vào trạng thái ngủ sau khoảng 15 phút không có truy cập, nên lần mở tiếp theo có thể khởi động chậm. Neon Free cũng có giới hạn sử dụng. Các dữ liệu SQLite cũ không được tự động import; cần tự chuyển dữ liệu riêng nếu muốn giữ tài khoản hoặc nội dung cũ.
 

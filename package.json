@@ -10,7 +10,6 @@
     "dev": "next dev",
     "prebuild": "prisma generate",
     "build": "next build",
-    "prestart": "prisma db push",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
