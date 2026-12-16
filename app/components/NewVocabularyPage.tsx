@@ -1,63 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
-import { ArrowRight, BookOpen, Check, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowRight, BookOpen, Check, Link2, Plus, Send, Trash2 } from "lucide-react";
+import { MAX_VOCABULARY_BATCH_SIZE } from "@/lib/vocabulary-constants";
 
 type VocabularyEntry = {
   clientId: number;
-  kana: string;
-  romaji: string;
+  japanese: string;
   meaning: string;
-  wordType: string;
-  level: string;
   topic: string;
 };
 
 type VocabularyField = Exclude<keyof VocabularyEntry, "clientId">;
-
-const maxEntries = 50;
+type SaveResult = { added: number; skipped: number };
 
 function createEntry(clientId: number): VocabularyEntry {
-  return {
-    clientId,
-    kana: "",
-    romaji: "",
-    meaning: "",
-    wordType: "Danh từ",
-    level: "N5",
-    topic: "",
-  };
+  return { clientId, japanese: "", meaning: "", topic: "" };
 }
 
 export default function NewVocabularyPage() {
   const [entries, setEntries] = useState([createEntry(1)]);
+  const [topics, setTopics] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const [createdCount, setCreatedCount] = useState(0);
+  const [topicError, setTopicError] = useState("");
+  const [success, setSuccess] = useState<SaveResult | null>(null);
   const [saving, setSaving] = useState(false);
+  const [url, setUrl] = useState("");
+  const [importTopic, setImportTopic] = useState("");
+  const [importEntries, setImportEntries] = useState<VocabularyEntry[]>([]);
+  const [importError, setImportError] = useState("");
+  const [importNotice, setImportNotice] = useState("");
+  const [importResult, setImportResult] = useState<SaveResult | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [savingImport, setSavingImport] = useState(false);
   const nextId = useRef(2);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/topics", { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "Không tải được danh sách chủ đề.");
+        setTopics(data.topics);
+        const selectedTopic = new URLSearchParams(window.location.search).get("topic");
+        if (selectedTopic && data.topics.includes(selectedTopic)) {
+          setImportTopic(selectedTopic);
+          setEntries((current) => current.map((entry, index) => index === 0 ? { ...entry, topic: selectedTopic } : entry));
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (loadError instanceof Error && loadError.name !== "AbortError") {
+          setTopicError(loadError.message);
+        }
+      });
+    return () => controller.abort();
+  }, []);
+
   function updateEntry<K extends VocabularyField>(clientId: number, key: K, value: VocabularyEntry[K]) {
-    setCreatedCount(0);
+    setSuccess(null);
     setEntries((current) => current.map((entry) => entry.clientId === clientId ? { ...entry, [key]: value } : entry));
   }
 
   function addEntry() {
     setError("");
-    setCreatedCount(0);
+    setSuccess(null);
     setEntries((current) => [...current, createEntry(nextId.current++)]);
   }
 
   function removeEntry(clientId: number) {
     setError("");
-    setCreatedCount(0);
+    setSuccess(null);
     setEntries((current) => current.filter((entry) => entry.clientId !== clientId));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setCreatedCount(0);
+    setSuccess(null);
     setSaving(true);
 
     try {
@@ -65,19 +85,12 @@ export default function NewVocabularyPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          vocabularies: entries.map(({ kana, romaji, meaning, wordType, level, topic }) => ({
-            kana,
-            romaji,
-            meaning,
-            wordType,
-            level,
-            topic,
-          })),
+          vocabularies: entries.map(({ japanese, meaning, topic }) => ({ japanese, meaning, topic })),
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Chưa thêm được từ vựng.");
-      setCreatedCount(data.vocabularies.length);
+      setSuccess({ added: data.added, skipped: data.skipped });
       setEntries([createEntry(nextId.current++)]);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Không thể kết nối để thêm từ vựng.");
@@ -86,20 +99,86 @@ export default function NewVocabularyPage() {
     }
   }
 
+  async function importFromUrl(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setImportError("");
+    setImportNotice("");
+    setImportResult(null);
+    setImporting(true);
+
+    try {
+      const response = await fetch("/api/vocabulary/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Chưa nhập được từ liên kết.");
+      if (!Array.isArray(data.vocabularies) || data.vocabularies.length === 0) {
+        throw new Error("Không nhận được danh sách từ hợp lệ từ trang web.");
+      }
+      setImportEntries(data.vocabularies.map((entry: { japanese: string; meaning: string }) => ({
+        clientId: nextId.current++,
+        japanese: entry.japanese,
+        meaning: entry.meaning,
+        topic: importTopic,
+      })));
+      setImportNotice(`Đã tìm thấy ${data.vocabularies.length} từ. Hãy kiểm tra và chọn chủ đề cho từng từ trước khi lưu.`);
+      setUrl("");
+    } catch (importSubmitError) {
+      setImportError(importSubmitError instanceof Error ? importSubmitError.message : "Không thể kết nối để đọc liên kết.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function updateImportedTopic(clientId: number, topic: string) {
+    setImportEntries((current) => current.map((entry) => entry.clientId === clientId ? { ...entry, topic } : entry));
+    setImportResult(null);
+  }
+
+  async function saveImportedEntries(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setImportError("");
+    setImportResult(null);
+    setSavingImport(true);
+
+    try {
+      const response = await fetch("/api/vocabulary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vocabularies: importEntries.map(({ japanese, meaning, topic }) => ({ japanese, meaning, topic })),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Chưa lưu được các từ đã nhập.");
+      setImportResult({ added: data.added, skipped: data.skipped });
+      setImportNotice("");
+      setImportEntries([]);
+    } catch (saveError) {
+      setImportError(saveError instanceof Error ? saveError.message : "Không thể kết nối để lưu các từ đã nhập.");
+    } finally {
+      setSavingImport(false);
+    }
+  }
+
+  const topicOptions = topics.map((item) => <option key={item} value={item}>{item}</option>);
+
   return (
     <div className="catalog-page new-vocabulary-page">
       <div className="catalog-intro">
         <div>
           <span className="eyebrow">新しい言葉 · THÊM TỪ VÀO KHO CHUNG</span>
-          <h1>Thêm nhiều từ vựng<span className="heading-period">.</span></h1>
-          <p>Nhập nhiều từ rồi thêm cùng lúc vào kho từ vựng chung.</p>
+          <h1>Thêm từ vựng<span className="heading-period">.</span></h1>
+          <p>Chỉ cần từ tiếng Nhật, nghĩa tiếng Việt và chủ đề lưu trữ.</p>
         </div>
         <div className="catalog-emblem">新<span>NEW WORDS</span></div>
       </div>
 
-      {createdCount > 0 && (
+      {success && (
         <div className="notice-banner" role="status">
-          <span><Check size={15} /> Đã thêm {createdCount} từ vào kho từ vựng chung.</span>
+          <span><Check size={15} /> Đã thêm {success.added} từ{success.skipped > 0 ? `, bỏ qua ${success.skipped} từ trùng` : ""}.</span>
           <Link href="/vocabulary">Xem kho từ vựng <ArrowRight size={14} /></Link>
         </div>
       )}
@@ -109,11 +188,78 @@ export default function NewVocabularyPage() {
           {error.includes("Đăng nhập") && <Link href="/login">Đăng nhập ngay <ArrowRight size={14} /></Link>}
         </div>
       )}
+      {topicError && <div className="error-banner" role="alert">{topicError}</div>}
+
+      <section className="vocabulary-import-card">
+        <div className="vocabulary-import-heading">
+          <span className="learning-icon"><Link2 size={18} /></span>
+          <div>
+            <strong>Thêm từ từ trang web</strong>
+            <small>Dán liên kết công khai có cặp từ Nhật–Việt hoặc bảng từ vựng.</small>
+          </div>
+        </div>
+        <form className="vocabulary-import-form" onSubmit={(event) => void importFromUrl(event)}>
+          <label className="vocabulary-import-chat">
+            <span className="sr-only">Liên kết trang web</span>
+            <input
+              maxLength={2048}
+              onChange={(event) => setUrl(event.target.value)}
+              placeholder="Dán liên kết trang web vào đây..."
+              required
+              type="url"
+              value={url}
+            />
+            <button className="button button-dark" disabled={importing || topics.length === 0} type="submit">
+              <Send size={15} /> {importing ? "Đang đọc..." : "Đọc từ vựng"}
+            </button>
+          </label>
+          <label className="new-word-field import-topic-select">
+            <span>Chủ đề mặc định (tùy chọn)</span>
+            <select onChange={(event) => setImportTopic(event.target.value)} value={importTopic}>
+              <option value="">Chọn riêng cho từng từ</option>
+              {topicOptions}
+            </select>
+          </label>
+        </form>
+        <p className="vocabulary-import-help">Chỉ đọc trang công khai, tối đa {MAX_VOCABULARY_BATCH_SIZE} từ và 1 MB. Chủ đề mặc định được điền cho nhanh; bạn có thể đổi chủ đề riêng cho từng từ trước khi lưu.</p>
+        {importNotice && <p className="vocabulary-import-result" role="status">{importNotice}</p>}
+        {importResult && <p className="vocabulary-import-result" role="status">Đã thêm {importResult.added} từ, bỏ qua {importResult.skipped} từ trùng.</p>}
+        {importError && <p className="vocabulary-import-error" role="alert">{importError}{importError.includes("Đăng nhập") && <> · <Link href="/login">Đăng nhập ngay</Link></>}</p>}
+        {topics.length === 0 && !topicError && <p className="vocabulary-import-help">Hãy <Link href="/vocabulary">tạo chủ đề</Link> trước khi nhập từ.</p>}
+
+        {importEntries.length > 0 && (
+          <form className="import-preview" onSubmit={(event) => void saveImportedEntries(event)}>
+            <div className="import-preview-heading">
+              <div><strong>Xem lại và phân chủ đề</strong><small>{importEntries.length} từ được đọc từ liên kết. Chọn chủ đề phù hợp cho từng dòng.</small></div>
+            </div>
+            <div className="import-preview-list">
+              {importEntries.map((entry, index) => (
+                <div className="import-preview-row" key={entry.clientId}>
+                  <div className="import-preview-word">
+                    <strong>{entry.japanese}</strong>
+                    <span>{entry.meaning}</span>
+                  </div>
+                  <label className="new-word-field">
+                    <span>Chủ đề cho từ {String(index + 1).padStart(2, "0")} *</span>
+                    <select onChange={(event) => updateImportedTopic(entry.clientId, event.target.value)} required value={entry.topic}>
+                      <option value="">Chọn chủ đề</option>
+                      {topicOptions}
+                    </select>
+                  </label>
+                </div>
+              ))}
+            </div>
+            <button className="button button-dark import-preview-save" disabled={savingImport || importEntries.some((entry) => !entry.topic)} type="submit">
+              <Check size={15} /> {savingImport ? "Đang lưu..." : `Lưu ${importEntries.length} từ đã phân chủ đề`}
+            </button>
+          </form>
+        )}
+      </section>
 
       <form className="new-word-form" onSubmit={(event) => void submit(event)}>
         <div className="new-word-form-heading">
           <span className="learning-icon"><BookOpen size={18} /></span>
-          <div><strong>Danh sách từ vựng</strong><small>Nhập từ bằng kana; Kanji không bắt buộc.</small></div>
+          <div><strong>Thêm thủ công</strong><small>Nhập một hoặc nhiều từ, từ trùng sẽ tự động bỏ qua.</small></div>
         </div>
 
         <fieldset className="new-word-entry-list" disabled={saving}>
@@ -129,45 +275,32 @@ export default function NewVocabularyPage() {
               </div>
               <div className="new-word-fields">
                 <label className="new-word-field">
-                  <span>Từ vựng (hiragana / katakana) *</span>
-                  <input maxLength={80} onChange={(event) => updateEntry(entry.clientId, "kana", event.target.value)} placeholder="さくら" required value={entry.kana} />
-                </label>
-                <label className="new-word-field">
-                  <span>Romaji</span>
-                  <input maxLength={100} onChange={(event) => updateEntry(entry.clientId, "romaji", event.target.value)} placeholder="sakura" value={entry.romaji} />
+                  <span>Từ tiếng Nhật (hiragana, katakana hoặc kanji) *</span>
+                  <input maxLength={80} onChange={(event) => updateEntry(entry.clientId, "japanese", event.target.value)} placeholder="さくら / 桜" required value={entry.japanese} />
                 </label>
                 <label className="new-word-field">
                   <span>Nghĩa tiếng Việt *</span>
                   <input maxLength={200} onChange={(event) => updateEntry(entry.clientId, "meaning", event.target.value)} placeholder="hoa anh đào" required value={entry.meaning} />
                 </label>
                 <label className="new-word-field">
-                  <span>Từ loại *</span>
-                  <select onChange={(event) => updateEntry(entry.clientId, "wordType", event.target.value)} required value={entry.wordType}>
-                    {["Danh từ", "Động từ", "Tính từ đuôi い", "Tính từ đuôi な", "Trạng từ", "Từ để hỏi", "Khác"].map((item) => <option key={item}>{item}</option>)}
-                  </select>
-                </label>
-                <label className="new-word-field">
-                  <span>Cấp độ JLPT *</span>
-                  <select onChange={(event) => updateEntry(entry.clientId, "level", event.target.value)} required value={entry.level}>
-                    {["N5", "N4", "N3", "N2", "N1"].map((item) => <option key={item}>{item}</option>)}
-                  </select>
-                </label>
-                <label className="new-word-field">
                   <span>Chủ đề *</span>
-                  <input maxLength={80} onChange={(event) => updateEntry(entry.clientId, "topic", event.target.value)} placeholder="Thiên nhiên, Ẩm thực..." required value={entry.topic} />
+                  <select onChange={(event) => updateEntry(entry.clientId, "topic", event.target.value)} required value={entry.topic}>
+                    <option value="">Chọn chủ đề</option>
+                    {topicOptions}
+                  </select>
                 </label>
               </div>
             </section>
           ))}
         </fieldset>
 
-        <button className="add-word-row" disabled={entries.length >= maxEntries || saving} onClick={addEntry} type="button">
+        <button className="add-word-row" disabled={entries.length >= MAX_VOCABULARY_BATCH_SIZE || saving} onClick={addEntry} type="button">
           <Plus size={15} /> Thêm dòng từ vựng
         </button>
 
         <div className="new-word-form-footer">
-          <p><span>✿</span> Thêm tối đa {maxEntries} từ trong một lần.</p>
-          <button className="button button-dark" disabled={saving} type="submit">
+          <p><span>✿</span> Tối đa {MAX_VOCABULARY_BATCH_SIZE} từ trong một lần.</p>
+          <button className="button button-dark" disabled={saving || topics.length === 0} type="submit">
             <Plus size={16} /> {saving ? "Đang lưu…" : `Thêm ${entries.length} từ vào kho`}
           </button>
         </div>

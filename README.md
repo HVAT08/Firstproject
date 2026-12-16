@@ -5,8 +5,10 @@ Góc học tiếng Nhật trực tuyến dành cho người mới bắt đầu v
 ## Chức năng hiện có
 
 - Trang chủ responsive, điều hướng tới các khu vực học.
-- Tra cứu từ vựng bằng tiếng Nhật, kana, romaji hoặc tiếng Việt; lọc cấp độ và chủ đề.
-- Người dùng đăng nhập có thể thêm nhiều từ vựng cùng lúc vào kho chung; từ mới được hiển thị đầu danh sách.
+- Tra cứu từ vựng bằng tiếng Nhật, kana, romaji hoặc tiếng Việt; lọc theo chủ đề.
+- Người dùng đăng nhập có thể tạo chủ đề độc lập và thêm nhiều từ vào kho chung; từ trùng được tự động bỏ qua.
+- Thêm từ bằng chữ Nhật (hiragana, katakana hoặc kanji) cùng nghĩa tiếng Việt; cấp độ JLPT không hiển thị trong danh mục từ vựng.
+- Đọc từ từ liên kết HTTPS công khai có cặp `日本語 - nghĩa tiếng Việt` hoặc bảng từ vựng tiếng Nhật–Việt; xem lại và chọn chủ đề riêng cho từng từ trước khi lưu. Giới hạn 1 MB và 1.000 từ mỗi lần, bỏ qua từ trùng. Không hỗ trợ liên kết nội bộ hoặc trang cần đăng nhập.
 - Thẻ ngữ pháp có công thức, giải thích, lưu ý và ví dụ dịch nghĩa.
 - Tra cứu Kanji theo cấp độ, âm On/Kun, bộ thủ và số nét.
 - Phát âm từ tiếng Nhật bằng Web Speech API của trình duyệt (tùy trình duyệt/giọng đọc đã cài).
@@ -56,6 +58,7 @@ npm run typecheck
 npm run lint
 npm run build
 npm start
+node --import tsx --test tests\vocabulary-import.test.ts
 ```
 
 Prisma dùng Neon driver adapter. `DATABASE_URL` được dùng cho runtime qua connection pool; lệnh Prisma CLI dùng `DATABASE_URL_UNPOOLED` để kết nối trực tiếp. Lệnh `build` tạo Prisma Client; khi khởi động production, schema được áp dụng tự động. Khi cần thao tác riêng với database:
@@ -83,8 +86,10 @@ npm install
 
 ## API chính
 
-- `GET /api/learning?type=vocabulary|grammar|kanji&q=...&level=N5`
-- `POST /api/vocabulary` (yêu cầu đăng nhập) để thêm nhiều từ vào kho từ vựng chung
+- `GET /api/learning?type=vocabulary|grammar|kanji&q=...&level=N5` (giao diện từ vựng chỉ lọc theo chủ đề; bộ lọc cấp độ vẫn dùng cho ngữ pháp và Kanji)
+- `GET /api/topics`, `POST /api/topics` (POST yêu cầu đăng nhập) để xem/tạo chủ đề; chủ đề cũ gắn với từ vựng vẫn được giữ
+- `POST /api/vocabulary` (yêu cầu đăng nhập) để thêm nhiều cặp từ Nhật–Việt vào chủ đề đã có
+- `POST /api/vocabulary/import` (yêu cầu đăng nhập) để đọc cặp từ hoặc bảng từ vựng Nhật–Việt từ liên kết HTTPS công khai (tối đa 1.000 từ); lưu các từ đã gán chủ đề qua `POST /api/vocabulary`
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
 - `POST /api/progress/:vocabularyId` với `favorite`, `learned`, `review`, `correct` hoặc `incorrect`
 - `GET /api/dashboard`, `GET /api/review`, `POST /api/quiz/results`

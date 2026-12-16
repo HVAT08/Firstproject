@@ -1,0 +1,1 @@
+export const MAX_VOCABULARY_BATCH_SIZE = 1000;

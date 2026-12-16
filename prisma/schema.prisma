@@ -39,6 +39,12 @@ model Vocabulary {
   @@index([meaning])
 }
 
+model VocabularyTopic {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+}
+
 model Grammar {
   id               String   @id
   title            String

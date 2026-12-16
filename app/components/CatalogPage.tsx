@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { BookOpen, Check, Heart, Plus, Search, Volume2 } from "lucide-react";
 
@@ -31,6 +31,11 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showTopicForm, setShowTopicForm] = useState(false);
+  const [newTopicName, setNewTopicName] = useState("");
+  const [savingTopic, setSavingTopic] = useState(false);
+  const [createdTopic, setCreatedTopic] = useState("");
+  const hasLevelFilter = type !== "vocabulary" && level !== "Tất cả";
   const vocabularyGroups = new Map<string, Entry[]>();
   if (type === "vocabulary") {
     for (const item of items) {
@@ -53,7 +58,7 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
       setError("");
       try {
         const params = new URLSearchParams({ type, q: query });
-        if (level !== "Tất cả") params.set("level", level);
+        if (type !== "vocabulary" && level !== "Tất cả") params.set("level", level);
         if (topic !== "Tất cả") params.set("topic", topic);
         const response = await fetch(`/api/learning?${params}`, { signal: controller.signal });
         if (!response.ok) throw new Error("Không tải được dữ liệu học tập.");
@@ -74,6 +79,7 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
 
   async function saveProgress(item: Entry, action: "favorite" | "learned" | "review") {
     setNotice("");
+    setCreatedTopic("");
     try {
       const response = await fetch(`/api/progress/${encodeURIComponent(String(item.id))}`, {
         method: "POST",
@@ -101,6 +107,35 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
     }
   }
 
+  async function createTopic(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNotice("");
+    setCreatedTopic("");
+    setSavingTopic(true);
+    try {
+      const response = await fetch("/api/topics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newTopicName }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setNotice(data.error ?? "Chưa tạo được chủ đề.");
+        return;
+      }
+      setTopics((current) => [...new Set([...current, data.topic])].sort((a, b) => a.localeCompare(b, "vi")));
+      setTopic(data.topic);
+      setNewTopicName("");
+      setShowTopicForm(false);
+      setCreatedTopic(data.topic);
+      setNotice(data.created ? `Đã thêm chủ đề “${data.topic}”.` : `Chủ đề “${data.topic}” đã có sẵn.`);
+    } catch {
+      setNotice("Không thể kết nối để tạo chủ đề. Vui lòng thử lại.");
+    } finally {
+      setSavingTopic(false);
+    }
+  }
+
   return (
     <div className="catalog-page">
       <div className="catalog-intro">
@@ -111,12 +146,23 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
 
       <section className="catalog-toolbar" aria-label="Tìm và lọc nội dung">
         <div className="catalog-search"><Search size={17} /><input aria-label={`Tìm ${title.label.toLowerCase()}`} onChange={(event) => setQuery(event.target.value)} placeholder={type === "vocabulary" ? "Tìm bằng tiếng Nhật, romaji hoặc tiếng Việt..." : `Tìm trong ${title.label.toLowerCase()}...`} value={query} /></div>
-        <label className="filter-control"><span>Cấp độ</span><select aria-label="Lọc cấp độ JLPT" onChange={(event) => setLevel(event.target.value)} value={level}>{["Tất cả", "N5", "N4", "N3", "N2", "N1"].map((item) => <option key={item}>{item}</option>)}</select></label>
+        {type !== "vocabulary" && <label className="filter-control"><span>Cấp độ</span><select aria-label="Lọc cấp độ JLPT" onChange={(event) => setLevel(event.target.value)} value={level}>{["Tất cả", "N5", "N4", "N3", "N2", "N1"].map((item) => <option key={item}>{item}</option>)}</select></label>}
         {type === "vocabulary" && <label className="filter-control"><span>Chủ đề</span><select aria-label="Lọc chủ đề" onChange={(event) => setTopic(event.target.value)} value={topic}>{["Tất cả", ...topics].map((item) => <option key={item}>{item}</option>)}</select></label>}
+        {type === "vocabulary" && <button className="topic-create-toggle" onClick={() => setShowTopicForm((current) => !current)} type="button"><Plus size={14} /> Thêm chủ đề</button>}
         <span className="result-count">{loading ? "Đang tìm…" : `${items.length} kết quả`}</span>
       </section>
 
-      {notice && <div className="notice-banner" role="status">{notice}{notice.startsWith("Đăng nhập") && <Link href="/login">Đăng nhập ngay →</Link>}</div>}
+      {type === "vocabulary" && showTopicForm && (
+        <form className="topic-create-panel" onSubmit={(event) => void createTopic(event)}>
+          <label className="new-word-field">
+            <span>Tên chủ đề mới</span>
+            <input autoFocus maxLength={80} onChange={(event) => setNewTopicName(event.target.value)} placeholder="Ví dụ: Ẩm thực, Du lịch..." required value={newTopicName} />
+          </label>
+          <button className="button button-dark" disabled={savingTopic} type="submit">{savingTopic ? "Đang lưu…" : "Lưu chủ đề"}</button>
+        </form>
+      )}
+
+      {notice && <div className="notice-banner" role="status">{notice}{createdTopic && <Link href={`/new-vocabulary?topic=${encodeURIComponent(createdTopic)}`}>Thêm từ vào chủ đề →</Link>}{notice.startsWith("Đăng nhập") && <Link href="/login">Đăng nhập ngay →</Link>}</div>}
       {error && <div className="error-banner" role="alert">{error}<button onClick={() => setQuery((value) => `${value} `)}>Thử lại</button></div>}
 
       {loading ? (
@@ -124,9 +170,9 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
       ) : items.length === 0 ? (
         <div className="catalog-empty">
           <span className="empty-flower">✿</span>
-          <h3>{query || level !== "Tất cả" || topic !== "Tất cả" ? "Chưa tìm thấy nội dung phù hợp" : type === "vocabulary" ? "Kho từ vựng đang trống" : `Chưa có nội dung ${title.label.toLowerCase()}`}</h3>
-          <p>{query || level !== "Tất cả" || topic !== "Tất cả" ? "Thử từ khóa khác hoặc chọn cấp độ khác nhé." : type === "vocabulary" ? "Hãy thêm từ đầu tiên để bắt đầu xây dựng kho học tập." : "Nội dung sẽ xuất hiện tại đây khi được thêm vào kho."}</p>
-          {type === "vocabulary" && !query && level === "Tất cả" && topic === "Tất cả" ? (
+          <h3>{query || hasLevelFilter || topic !== "Tất cả" ? "Chưa tìm thấy nội dung phù hợp" : type === "vocabulary" ? "Kho từ vựng đang trống" : `Chưa có nội dung ${title.label.toLowerCase()}`}</h3>
+          <p>{query || hasLevelFilter || topic !== "Tất cả" ? "Thử từ khóa khác hoặc chọn bộ lọc khác nhé." : type === "vocabulary" ? "Hãy thêm từ đầu tiên để bắt đầu xây dựng kho học tập." : "Nội dung sẽ xuất hiện tại đây khi được thêm vào kho."}</p>
+          {type === "vocabulary" && !query && !hasLevelFilter && topic === "Tất cả" ? (
             <Link className="button button-dark" href="/new-vocabulary"><Plus size={15} /> Thêm từ vựng đầu tiên</Link>
           ) : (
             <button className="button button-outline" onClick={() => { setQuery(""); setLevel("Tất cả"); setTopic("Tất cả"); }}>Xóa bộ lọc</button>
@@ -143,9 +189,9 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
               <div className="vocabulary-grid">
                 {groupItems.map((item, index) => (
                   <article className="vocabulary-card" key={String(item.id)}>
-                    <div className="vocabulary-card-top"><span className="word-level">{String(item.level)}</span><button aria-label={item.isFavorite ? "Bỏ yêu thích" : "Thêm yêu thích"} className={`icon-button favorite-button ${item.isFavorite ? "is-favorite" : ""}`} onClick={() => void saveProgress(item, "favorite")}><Heart size={17} fill={item.isFavorite ? "currentColor" : "none"} /></button></div>
+                    <div className="vocabulary-card-top"><span className="vocabulary-card-label">ことば</span><button aria-label={item.isFavorite ? "Bỏ yêu thích" : "Thêm yêu thích"} className={`icon-button favorite-button ${item.isFavorite ? "is-favorite" : ""}`} onClick={() => void saveProgress(item, "favorite")}><Heart size={17} fill={item.isFavorite ? "currentColor" : "none"} /></button></div>
                     <div className="vocabulary-word">{String(item.kanji)}</div><div className="vocabulary-reading">{String(item.kana) !== String(item.kanji) && <span className="vocabulary-kana">{String(item.kana)}</span>}<span>{String(item.romaji)}</span><button aria-label={`Nghe ${String(item.kanji)}`} className="icon-button mini-audio" onClick={() => speak(String(item.kana))}><Volume2 size={16} /></button></div>
-                    <div className="vocabulary-meaning">{String(item.meaning)} <span>· {String(item.wordType)}</span></div>
+                    <div className="vocabulary-meaning">{String(item.meaning)}{item.wordType ? <span> · {String(item.wordType)}</span> : null}</div>
                     {(item.exampleJapanese || item.exampleVietnamese) && <div className="vocabulary-example"><span>{String(item.exampleJapanese)}</span><small>{String(item.exampleVietnamese)}</small></div>}
                     <div className="vocabulary-actions"><button onClick={() => void saveProgress(item, "learned")}><Check size={14} /> Đã thuộc</button><button onClick={() => void saveProgress(item, "review")}>Đưa vào ôn tập</button></div>
                     <span className="vocabulary-index">{String(index + 1).padStart(2, "0")}</span>

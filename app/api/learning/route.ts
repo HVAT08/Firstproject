@@ -37,11 +37,13 @@ export async function GET(request: Request) {
       take: 80,
     });
     items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.kanji.localeCompare(b.kanji, "ja"));
-    const topics = await prisma.vocabulary.findMany({
-      distinct: ["topic"],
-      select: { topic: true },
-      orderBy: { topic: "asc" },
-    });
+    const [storedTopics, legacyTopics] = await Promise.all([
+      prisma.vocabularyTopic.findMany({ select: { name: true } }),
+      prisma.vocabulary.findMany({
+        distinct: ["topic"],
+        select: { topic: true },
+      }),
+    ]);
     const user = await getCurrentUser();
     const [favorites, progress] = user
       ? await Promise.all([
@@ -57,7 +59,10 @@ export async function GET(request: Request) {
         isFavorite: favoriteIds.has(item.id),
         progressStatus: progressById.get(item.id) ?? "new",
       })),
-      topics: topics.map((item) => item.topic),
+      topics: [...new Set([
+        ...storedTopics.map((item) => item.name),
+        ...legacyTopics.map((item) => item.topic),
+      ])].sort((a, b) => a.localeCompare(b, "vi")),
     });
   }
 
