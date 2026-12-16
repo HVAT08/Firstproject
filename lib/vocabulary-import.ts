@@ -10,7 +10,7 @@ export type VocabularyPair = {
 const MAX_PAGE_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 3;
 const JAPANESE_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}々ー・]+$/u;
-const JAPANESE_KANA_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・]+$/u;
+const JAPANESE_KANA_WORD = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・]+(?:(?:（[\p{Script=Hiragana}\p{Script=Katakana}ー・]+）)|(?:\([\p{Script=Hiragana}\p{Script=Katakana}ー・]+\)))?$/u;
 const VIETNAMESE_DIACRITICS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 const MEANING_CLOSING_QUOTES: Record<string, string> = { '"': '"', "'": "'", "“": "”", "‘": "’", "「": "」", "『": "』" };
 
@@ -35,11 +35,11 @@ export function isKanaVocabularyWord(value: string) {
 function extractKanaWord(value: string) {
   const cleaned = value.replace(/^\uFEFF/, "").replace(/^[\s•●*]+/, "").replace(/^[\d.、)]+\s*/, "").trim();
   if (isKanaVocabularyWord(cleaned)) return cleaned;
-  const match = cleaned.match(/^(.*?)\s*[（(]([\p{Script=Hiragana}\p{Script=Katakana}ー・]+)[）)]$/u);
+  const match = cleaned.match(/^(.*?)\s*([（(])([\p{Script=Hiragana}\p{Script=Katakana}ー・]+)([）)])$/u);
   if (!match) return "";
   const base = match[1].trim();
-  const reading = match[2];
-  if (isKanaVocabularyWord(base)) return `${base}${reading}`;
+  const reading = match[3];
+  if (isKanaVocabularyWord(base)) return `${base}${match[2]}${reading}${match[4]}`;
   return isKanaVocabularyWord(reading) ? reading : "";
 }
 

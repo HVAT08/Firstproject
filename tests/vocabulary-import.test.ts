@@ -33,7 +33,7 @@ test("extracts entries from DOCX-style tables with paragraph-wrapped cells", () 
       "<table><tr><td><p>1</p></td><td><p>ハンサム（な）</p></td><td><p>Đẹp trai</p></td></tr></table>",
       true,
     ),
-    [{ japanese: "ハンサムな", meaning: "Đẹp trai" }],
+    [{ japanese: "ハンサム（な）", meaning: "Đẹp trai" }],
   );
 });
 
@@ -58,6 +58,9 @@ test("ignores duplicate spellings and values containing non-Japanese scripts", (
   ]);
   assert.equal(isKanaVocabularyWord("ひらがな"), true);
   assert.equal(isKanaVocabularyWord("カタカナ"), true);
+  assert.equal(isKanaVocabularyWord("ハンサム（な）"), true);
+  assert.equal(isKanaVocabularyWord("ハンサム(な)"), true);
+  assert.equal(isKanaVocabularyWord("ハン（サ）ム"), false);
   assert.equal(isKanaVocabularyWord("日本語"), false);
   assert.equal(isKanaVocabularyWord("nihongo"), false);
   assert.equal(isKanaVocabularyWord("ー"), false);
