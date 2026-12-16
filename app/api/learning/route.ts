@@ -9,7 +9,6 @@ export async function GET(request: Request) {
   const type = searchParams.get("type");
   const query = searchParams.get("q")?.trim().slice(0, 100) ?? "";
   const level = searchParams.get("level");
-  const topic = searchParams.get("topic");
   if (!["vocabulary", "grammar", "kanji"].includes(type ?? "")) {
     return NextResponse.json({ error: "Danh mục học không hợp lệ." }, { status: 400 });
   }
@@ -21,7 +20,6 @@ export async function GET(request: Request) {
     const items = await prisma.vocabulary.findMany({
       where: {
         ...(level ? { level } : {}),
-        ...(topic && topic !== "Tất cả" ? { topic } : {}),
         ...(query
           ? {
               OR: [
@@ -34,7 +32,6 @@ export async function GET(request: Request) {
           : {}),
       },
       orderBy: [{ createdAt: "desc" }, { kanji: "asc" }],
-      take: 80,
     });
     items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.kanji.localeCompare(b.kanji, "ja"));
     const [storedTopics, legacyTopics] = await Promise.all([

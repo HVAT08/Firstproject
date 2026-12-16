@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { BookOpen, Check, Heart, Plus, Search, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, Folder, Heart, Plus, Search, Volume2 } from "lucide-react";
 
 type Entry = Record<string, string | number | boolean | null>;
 type CatalogType = "vocabulary" | "grammar" | "kanji";
@@ -27,7 +27,7 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
   const [topics, setTopics] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState("Tất cả");
-  const [topic, setTopic] = useState("Tất cả");
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -45,6 +45,10 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
       vocabularyGroups.set(group, groupItems);
     }
   }
+  const selectedTopicItems = selectedTopic ? vocabularyGroups.get(selectedTopic) ?? [] : [];
+  const vocabularyFolders = topics
+    .map((name) => ({ name, items: vocabularyGroups.get(name) ?? [] }))
+    .filter((folder) => !query.trim() || folder.items.length > 0);
 
   useEffect(() => {
     const initialSearch = new URLSearchParams(window.location.search).get("search");
@@ -59,7 +63,6 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
       try {
         const params = new URLSearchParams({ type, q: query });
         if (type !== "vocabulary" && level !== "Tất cả") params.set("level", level);
-        if (topic !== "Tất cả") params.set("topic", topic);
         const response = await fetch(`/api/learning?${params}`, { signal: controller.signal });
         if (!response.ok) throw new Error("Không tải được dữ liệu học tập.");
         const data = await response.json();
@@ -75,7 +78,7 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [type, query, level, topic]);
+  }, [type, query, level]);
 
   async function saveProgress(item: Entry, action: "favorite" | "learned" | "review") {
     setNotice("");
@@ -124,7 +127,7 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
         return;
       }
       setTopics((current) => [...new Set([...current, data.topic])].sort((a, b) => a.localeCompare(b, "vi")));
-      setTopic(data.topic);
+      setSelectedTopic(data.topic);
       setNewTopicName("");
       setShowTopicForm(false);
       setCreatedTopic(data.topic);
@@ -147,9 +150,8 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
       <section className="catalog-toolbar" aria-label="Tìm và lọc nội dung">
         <div className="catalog-search"><Search size={17} /><input aria-label={`Tìm ${title.label.toLowerCase()}`} onChange={(event) => setQuery(event.target.value)} placeholder={type === "vocabulary" ? "Tìm bằng tiếng Nhật, romaji hoặc tiếng Việt..." : `Tìm trong ${title.label.toLowerCase()}...`} value={query} /></div>
         {type !== "vocabulary" && <label className="filter-control"><span>Cấp độ</span><select aria-label="Lọc cấp độ JLPT" onChange={(event) => setLevel(event.target.value)} value={level}>{["Tất cả", "N5", "N4", "N3", "N2", "N1"].map((item) => <option key={item}>{item}</option>)}</select></label>}
-        {type === "vocabulary" && <label className="filter-control"><span>Chủ đề</span><select aria-label="Lọc chủ đề" onChange={(event) => setTopic(event.target.value)} value={topic}>{["Tất cả", ...topics].map((item) => <option key={item}>{item}</option>)}</select></label>}
         {type === "vocabulary" && <button className="topic-create-toggle" onClick={() => setShowTopicForm((current) => !current)} type="button"><Plus size={14} /> Thêm chủ đề</button>}
-        <span className="result-count">{loading ? "Đang tìm…" : `${items.length} kết quả`}</span>
+        <span className="result-count">{loading ? "Đang tìm…" : `${selectedTopic ? selectedTopicItems.length : items.length} kết quả`}</span>
       </section>
 
       {type === "vocabulary" && showTopicForm && (
@@ -167,27 +169,29 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
 
       {loading ? (
         <div className="catalog-empty"><span className="loading-dot" /> Đang tìm nội dung cho bạn…</div>
-      ) : items.length === 0 ? (
-        <div className="catalog-empty">
-          <span className="empty-flower">✿</span>
-          <h3>{query || hasLevelFilter || topic !== "Tất cả" ? "Chưa tìm thấy nội dung phù hợp" : type === "vocabulary" ? "Kho từ vựng đang trống" : `Chưa có nội dung ${title.label.toLowerCase()}`}</h3>
-          <p>{query || hasLevelFilter || topic !== "Tất cả" ? "Thử từ khóa khác hoặc chọn bộ lọc khác nhé." : type === "vocabulary" ? "Hãy thêm từ đầu tiên để bắt đầu xây dựng kho học tập." : "Nội dung sẽ xuất hiện tại đây khi được thêm vào kho."}</p>
-          {type === "vocabulary" && !query && !hasLevelFilter && topic === "Tất cả" ? (
-            <Link className="button button-dark" href="/new-vocabulary"><Plus size={15} /> Thêm từ vựng đầu tiên</Link>
-          ) : (
-            <button className="button button-outline" onClick={() => { setQuery(""); setLevel("Tất cả"); setTopic("Tất cả"); }}>Xóa bộ lọc</button>
-          )}
-        </div>
       ) : type === "vocabulary" ? (
-        <div className="vocabulary-groups">
-          {Array.from(vocabularyGroups, ([group, groupItems]) => (
-            <section className="vocabulary-topic-section" key={group}>
+        selectedTopic ? (
+          selectedTopicItems.length === 0 ? (
+            <div className="catalog-empty">
+              <button className="vocabulary-folder-back" onClick={() => setSelectedTopic(null)} type="button"><ArrowLeft size={14} /> Tất cả chủ đề</button>
+              <span className="empty-flower">✿</span>
+              <h3>{query.trim() ? `Không tìm thấy từ phù hợp trong “${selectedTopic}”` : `Chủ đề “${selectedTopic}” chưa có từ vựng`}</h3>
+              <p>{query.trim() ? "Thử từ khóa khác hoặc xóa nội dung tìm kiếm." : "Thêm từ vựng mới và chọn chủ đề này để sắp xếp vào đây."}</p>
+              {query.trim() ? (
+                <button className="button button-outline" onClick={() => setQuery("")} type="button">Xóa tìm kiếm</button>
+              ) : (
+                <Link className="button button-dark" href={`/new-vocabulary?topic=${encodeURIComponent(selectedTopic)}`}><Plus size={15} /> Thêm từ vào chủ đề</Link>
+              )}
+            </div>
+          ) : (
+            <section className="vocabulary-folder-detail">
+              <button className="vocabulary-folder-back" onClick={() => setSelectedTopic(null)} type="button"><ArrowLeft size={14} /> Tất cả chủ đề</button>
               <div className="vocabulary-topic-heading">
-                <div><span className="eyebrow">CHỦ ĐỀ</span><h2>{group}</h2></div>
-                <span className="vocabulary-topic-count">{groupItems.length} từ</span>
+                <div><span className="eyebrow">CHỦ ĐỀ</span><h2>{selectedTopic}</h2></div>
+                <span className="vocabulary-topic-count">{selectedTopicItems.length} từ</span>
               </div>
               <div className="vocabulary-grid">
-                {groupItems.map((item, index) => (
+                {selectedTopicItems.map((item, index) => (
                   <article className="vocabulary-card" key={String(item.id)}>
                     <div className="vocabulary-card-top"><span className="vocabulary-card-label">ことば</span><button aria-label={item.isFavorite ? "Bỏ yêu thích" : "Thêm yêu thích"} className={`icon-button favorite-button ${item.isFavorite ? "is-favorite" : ""}`} onClick={() => void saveProgress(item, "favorite")}><Heart size={17} fill={item.isFavorite ? "currentColor" : "none"} /></button></div>
                     <div className="vocabulary-word">{String(item.kanji)}</div><div className="vocabulary-reading">{String(item.kana) !== String(item.kanji) && <span className="vocabulary-kana">{String(item.kana)}</span>}<span>{String(item.romaji)}</span><button aria-label={`Nghe ${String(item.kanji)}`} className="icon-button mini-audio" onClick={() => speak(String(item.kana))}><Volume2 size={16} /></button></div>
@@ -199,7 +203,35 @@ export default function CatalogPage({ type }: { type: CatalogType }) {
                 ))}
               </div>
             </section>
-          ))}
+          )
+        ) : vocabularyFolders.length === 0 ? (
+          <div className="catalog-empty">
+            <span className="empty-flower">✿</span>
+            <h3>{query.trim() ? "Chưa tìm thấy từ vựng phù hợp" : "Kho từ vựng đang trống"}</h3>
+            <p>{query.trim() ? "Thử từ khóa khác để tìm trong các chủ đề." : "Hãy thêm từ đầu tiên để bắt đầu xây dựng kho học tập."}</p>
+            {query.trim() ? (
+              <button className="button button-outline" onClick={() => setQuery("")} type="button">Xóa tìm kiếm</button>
+            ) : (
+              <Link className="button button-dark" href="/new-vocabulary"><Plus size={15} /> Thêm từ vựng đầu tiên</Link>
+            )}
+          </div>
+        ) : (
+          <div className="vocabulary-folders">
+            {vocabularyFolders.map((folder) => (
+              <button className="vocabulary-folder-card" key={folder.name} onClick={() => setSelectedTopic(folder.name)} type="button">
+                <span className="vocabulary-folder-icon"><Folder size={21} /></span>
+                <span className="vocabulary-folder-copy"><strong>{folder.name}</strong><small>{folder.items.length ? `${folder.items.length} từ vựng` : "Chưa có từ vựng"}</small></span>
+                <ChevronRight className="vocabulary-folder-chevron" size={16} />
+              </button>
+            ))}
+          </div>
+        )
+      ) : items.length === 0 ? (
+        <div className="catalog-empty">
+          <span className="empty-flower">✿</span>
+          <h3>{hasLevelFilter || query ? "Chưa tìm thấy nội dung phù hợp" : `Chưa có nội dung ${title.label.toLowerCase()}`}</h3>
+          <p>{hasLevelFilter || query ? "Thử từ khóa khác hoặc chọn bộ lọc khác nhé." : "Nội dung sẽ xuất hiện tại đây khi được thêm vào kho."}</p>
+          <button className="button button-outline" onClick={() => { setQuery(""); setLevel("Tất cả"); }} type="button">Xóa bộ lọc</button>
         </div>
       ) : type === "grammar" ? (
         <div className="grammar-list">
